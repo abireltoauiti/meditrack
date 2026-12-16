@@ -1,6 +1,6 @@
 """Inscription, connexion, profil."""
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
@@ -11,13 +11,17 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 class RegisterIn(BaseModel):
+    # F3 corrigée : aucun champ en trop accepté, en particulier pas de « role ».
+    model_config = ConfigDict(extra="forbid")
+
     email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=2, max_length=120)
-    role: str = "patient"
 
 
 class LoginIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     email: str = Field(max_length=254)
     password: str = Field(max_length=128)
 
@@ -28,7 +32,7 @@ def register(body: RegisterIn):
         "email": body.email.lower(),
         "password_hash": hash_password(body.password),
         "full_name": body.full_name,
-        "role": body.role,
+        "role": "patient",  # l'inscription publique ne crée que des patients
         "created_at": db.now(),
     }
     try:

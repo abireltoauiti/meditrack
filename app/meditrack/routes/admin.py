@@ -1,6 +1,6 @@
 """Administration des comptes (rôle admin)."""
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
@@ -11,6 +11,8 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
 class StaffIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=12, max_length=128)
     full_name: str = Field(min_length=2, max_length=120)
