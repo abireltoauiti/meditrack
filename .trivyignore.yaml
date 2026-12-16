@@ -1,0 +1,5 @@
+# Exceptions Trivy : chacune doit être inscrite dans docs/security/04-registre-des-exceptions.md,
+# limitée à un chemin et munie d'une date d'expiration (après laquelle le build recasse).
+# Format : https://trivy.dev/latest/docs/configuration/filtering/#trivyignoreyaml
+vulnerabilities: []
+misconfigurations: []

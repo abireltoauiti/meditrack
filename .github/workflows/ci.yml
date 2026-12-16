@@ -1,0 +1,195 @@
+name: CI
+
+# Politique de blocage : docs/security/03-politique-de-blocage.md
+# Chaque job « Security · … » peut casser le build. Le job « Security gate » ne réussit que si TOUS
+# les contrôles ont réussi : c'est lui qu'exige la protection de la branche main.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  # Exécution hebdomadaire : de nouvelles CVE apparaissent sans changement de code.
+  schedule:
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_VERSION: v0.76.2
+  SEMGREP_IMAGE: semgrep/semgrep:1.186.0
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.1
+  TRIVY_IGNOREFILE: .trivyignore.yaml
+  IMAGE: meditrack/api:${{ github.sha }}
+
+jobs:
+  # ------------------------------------------------------------------ build & tests
+  tests:
+    name: Build & tests (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install
+        run: python3 -m pip install --user -r app/requirements-dev.txt
+      - name: Tests fonctionnels et tests de régression de sécurité
+        working-directory: app
+        run: python3 -m pytest -q
+
+  # ------------------------------------------------------------------ étape de sécurité (5 contrôles)
+  sast:
+    name: "Security · SAST (Semgrep)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rapport complet (toutes gravités, informatif)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --config p/python --config p/fastapi --config .semgrep/ \
+            --metrics off --sarif --output semgrep.sarif
+      - name: Gate (échoue sur les résultats ERROR)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --config p/python --config p/fastapi --config .semgrep/ \
+            --metrics off --severity ERROR --error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: semgrep-report
+          path: semgrep.sarif
+          retention-days: 30
+
+  sca:
+    name: "Security · Dependencies (Trivy fs)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rapport complet (JSON, informatif)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: fs
+          scan-ref: app
+          scanners: vuln
+          format: json
+          output: trivy-sca.json
+          exit-code: "0"
+      - name: Gate (échoue sur HIGH/CRITICAL corrigeables)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          skip-setup-trivy: true
+          scan-type: fs
+          scan-ref: app
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trivy-sca-report
+          path: trivy-sca.json
+          retention-days: 30
+
+  secrets:
+    name: "Security · Secrets (Gitleaks, full history)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0      # tout l'historique : un secret supprimé du code reste dans Git
+      - name: Gitleaks sur chaque commit, valeurs caviardées
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" "$GITLEAKS_IMAGE" \
+            git /repo --config /repo/.gitleaks.toml --redact --verbose --no-banner \
+            --report-format sarif --report-path /repo/gitleaks.sarif --exit-code 1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gitleaks-report
+          path: gitleaks.sarif
+          retention-days: 30
+
+  iac:
+    name: "Security · IaC (Trivy config)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Gate (échoue sur les mauvaises configurations HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          format: table
+          exit-code: "1"
+
+  image:
+    name: "Security · Image (Trivy image)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        id: build
+        run: docker build -t "$IMAGE" app
+      - name: Gate (CVE HIGH/CRITICAL corrigeables ou secret embarqué)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: ${{ env.IMAGE }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+      # Les contrôles ci-dessous tournent même si le scan CVE a échoué : on veut tous les résultats.
+      - name: Gate (l'image ne doit pas tourner en root)
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          user="$(docker image inspect --format '{{.Config.User}}' "$IMAGE")"
+          echo "Utilisateur configuré : '${user:-<aucun, donc root>}'"
+          case "$user" in
+            ""|root|0|0:*|root:*) echo "::error::$IMAGE tourne en root"; exit 1 ;;
+          esac
+      - name: Gate (durcissement à l'exécution, comme dans Kubernetes)
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          docker run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --cap-drop ALL --security-opt no-new-privileges:true --memory=256m \
+            --entrypoint sh "$IMAGE" -c '
+              test "$(id -u)" -ne 0 &&
+              grep -Eq "^CapEff:[[:space:]]+0+$" /proc/self/status &&
+              grep -Eq "^NoNewPrivs:[[:space:]]+1$" /proc/self/status &&
+              if touch /app/probe 2>/dev/null; then echo "/app est modifiable"; exit 1; fi &&
+              if [ -d /app/tests ]; then echo "les tests sont dans l image"; exit 1; fi &&
+              echo RUNTIME_HARDENING_OK'
+
+  # ------------------------------------------------------------------ gate
+  # `if: always()` est indispensable : sans lui, un contrôle en échec rend ce job « skipped », et GitHub
+  # compte un job ignoré comme un succès pour une vérification requise.
+  security-gate:
+    name: Security gate
+    needs: [tests, sast, sca, secrets, iac, image]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tous les contrôles bloquants doivent avoir réussi
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "  \(.key): \(.value.result)"'
+          failed="$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success") | .key')"
+          if [ -n "$failed" ]; then
+            echo "::error::Contrôles bloquants en échec : $(printf '%s' "$failed" | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "Tous les contrôles de sécurité bloquants ont réussi pour $GITHUB_SHA."
