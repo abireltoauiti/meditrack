@@ -1,0 +1,23 @@
+== A. Admission control ==================================================
+  PASS  root + privileged pod (blocked by Pod Security Admission) was rejected
+        violates PodSecurity "restricted:latest": privileged (container "c" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "c" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "c" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "c" must set securityContext.runAsNonRoot=true), runAsUser=0 (container "c" must not set runAsUser=0), seccompProfile (pod or container "c" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
+  PASS  PSA-compliant pod with :latest image, writable root FS, no limits (blocked by Kyverno) was rejected
+        R4 read-only root filesystem: set securityContext.
+  PASS  non-hardened Deployment (Kyverno autogen rule) was rejected
+        R1 non-root: set securityContext.
+  PASS  hardened pod admitted (positive control)
+
+== B. Network segmentation ===============================================
+  PASS  all deployments Available
+  PASS  api-6dc565f486-g7hwh -> postgres.meditrack-db.svc.cluster.local:5432 allowed (needed)
+  PASS  api-6dc565f486-g7hwh -> 1.1.1.1:443 blocked
+  PASS  postgres-dd74bc44c-rsgwb -> api.meditrack-app.svc.cluster.local:8080 blocked
+  PASS  postgres-dd74bc44c-rsgwb -> 1.1.1.1:443 blocked
+
+== C. Application still reachable after segmentation =====================
+  PASS  GET / (interface) = 200
+  PASS  GET /health = 200 (api -> postgres)
+  PASS  GET /api/records sans jeton = 401
+  PASS  GET /docs = 404 (documentation fermée)
+
+Result: 13 passed, 0 failed
