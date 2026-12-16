@@ -1,0 +1,6 @@
+# Seuls requirements.txt et meditrack/ entrent dans l'image.
+**
+!requirements.txt
+!meditrack/
+**/__pycache__
+**/*.pyc

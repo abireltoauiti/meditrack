@@ -2,7 +2,8 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import insert, select, text
 
@@ -38,7 +39,40 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="MediTrack", debug=config.DEBUG, lifespan=lifespan)
+app = FastAPI(
+    title="MediTrack",
+    debug=config.DEBUG,
+    lifespan=lifespan,
+    docs_url="/docs" if config.EXPOSE_OPENAPI else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if config.EXPOSE_OPENAPI else None,
+)
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
+        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cache-Control": "no-store",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
+
+
+@app.exception_handler(Exception)
+async def unhandled_error(request: Request, exc: Exception):
+    # Réponse générique : ni trace, ni requête SQL, ni type d'exception côté client.
+    return JSONResponse({"detail": "Erreur interne"}, status_code=500)
 
 for module in (auth, records, appointments, patients, admin):
     app.include_router(module.router)
