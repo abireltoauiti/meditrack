@@ -9,7 +9,7 @@ set -a; . "$OUT_DIR/seed.env"; set +a
 
 pass=0; fail=0; rows=()
 check() {   # id description attendu obtenu
-  if [ "$3" = "$4" ]; then pass=$((pass+1)); rows+=("| $1 | $2 | $3 | $4 | corrigée |")
+  if [ "$3" = "$4" ]; then pass=$((pass+1)); rows+=("| $1 | $2 | $3 | $4 | conforme |")
   else fail=$((fail+1)); rows+=("| $1 | $2 | $3 | **$4** | **PRÉSENTE** |"); fi
 }
 
