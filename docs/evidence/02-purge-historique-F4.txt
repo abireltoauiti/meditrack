@@ -1,0 +1,27 @@
+# Purge de l'historique (F4) — 2026-12-16
+# Ordre suivi : révoquer d'abord (valeurs déclarées compromises, code sans valeur par défaut,
+# secrets générés à l'exécution), purger ensuite.
+
+## Avant la purge : Gitleaks sur tout l'historique (10 commits)
+RuleID: generic-api-key              File: app/meditrack/config.py  Commit: initial  Secret: REDACTED
+RuleID: connection-string-password   File: app/meditrack/config.py  Commit: initial  Secret: REDACTED
+leaks found: 2   -> exit code 1, le job « Security · Secrets » casse le build
+
+## Purge
+$ git filter-repo --replace-text <fichier hors dépôt, 2 lignes valeur==>***REMOVED***> --force
+Completely finished after 0.07 seconds.
+$ shred -u <fichier>
+
+Le commit initial contient désormais :
+  "postgresql+psycopg://meditrack:***REMOVED***@postgres:5432/meditrack",
+  JWT_SECRET = os.getenv("JWT_SECRET", "***REMOVED***")
+
+## Après la purge
+Le marqueur ***REMOVED*** est ajouté à l'allowlist de .gitleaks.toml (motif exact, pas une règle désactivée).
+$ gitleaks git . --config .gitleaks.toml --redact
+10 commits scanned.
+no leaks found   -> exit code 0
+
+## Ce que la purge ne fait pas
+Elle ne rend pas les anciennes valeurs inoffensives : seule la révocation le fait. Toute copie antérieure
+(clone, fork, cache) les contient encore ; c'est pourquoi elles ne sont plus jamais acceptées.

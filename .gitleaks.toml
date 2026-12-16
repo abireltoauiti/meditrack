@@ -20,5 +20,5 @@ entropy = 3.0
 keywords = ["jwt"]
 
 [allowlist]
-description = "Valeurs d'exemple documentées"
-regexes = ['''<[A-Z_]+>''', '''\$\{?[A-Z_]+\}?''']
+description = "Valeurs d'exemple documentées et marqueur laissé par la purge de l'historique (F4)"
+regexes = ['''\*\*\*REMOVED\*\*\*''', '''<[A-Z_]+>''','''\$\{?[A-Z_]+\}?''']
