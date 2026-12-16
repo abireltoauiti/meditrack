@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.env
+*.sarif
+deploy/k8s/overlays/.generated*/
+dast-out/
+evidence-out/

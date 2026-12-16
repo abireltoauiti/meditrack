@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediTrack</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>MediTrack</h1>
+    <p class="sub">Rendez-vous et dossiers patients</p>
+    <div id="who" hidden><span id="who-name"></span> · <span id="who-role"></span>
+      <button id="logout" type="button">Se déconnecter</button></div>
+  </header>
+
+  <main>
+    <section id="auth">
+      <form id="login-form" class="card">
+        <h2>Connexion</h2>
+        <label>Adresse e-mail <input name="email" type="email" required autocomplete="username"></label>
+        <label>Mot de passe <input name="password" type="password" required autocomplete="current-password"></label>
+        <button type="submit">Se connecter</button>
+      </form>
+      <form id="register-form" class="card">
+        <h2>Créer un compte patient</h2>
+        <label>Nom complet <input name="full_name" required></label>
+        <label>Adresse e-mail <input name="email" type="email" required autocomplete="username"></label>
+        <label>Mot de passe (8 caractères min.) <input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+        <button type="submit">Créer le compte</button>
+      </form>
+    </section>
+
+    <section id="patient" class="role-panel" hidden>
+      <div class="card">
+        <h2>Prendre rendez-vous</h2>
+        <form id="book-form">
+          <label>Médecin <select name="doctor_id" id="doctor-select" required></select></label>
+          <label>Date et heure <input name="starts_at" type="datetime-local" required></label>
+          <label>Motif <input name="reason" maxlength="500" required></label>
+          <button type="submit">Réserver</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="doctor" class="role-panel" hidden>
+      <div class="card">
+        <h2>Rechercher un patient</h2>
+        <form id="search-form"><input name="q" placeholder="Nom du patient" maxlength="100">
+          <button type="submit">Rechercher</button></form>
+        <table><thead><tr><th>ID</th><th>Nom</th><th>E-mail</th></tr></thead><tbody id="search-results"></tbody></table>
+      </div>
+      <div class="card">
+        <h2>Ajouter une note au dossier</h2>
+        <form id="record-form">
+          <label>ID du patient <input name="patient_id" type="number" min="1" required></label>
+          <label>Diagnostic <input name="diagnosis" maxlength="300" required></label>
+          <label>Notes <textarea name="notes" maxlength="5000"></textarea></label>
+          <button type="submit">Enregistrer</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="admin" class="role-panel" hidden>
+      <div class="card">
+        <h2>Créer un compte soignant</h2>
+        <form id="staff-form">
+          <label>Nom complet <input name="full_name" required></label>
+          <label>Adresse e-mail <input name="email" type="email" required></label>
+          <label>Mot de passe (12 caractères min.) <input name="password" type="password" minlength="12" required></label>
+          <label>Rôle <select name="role"><option value="doctor">Médecin</option><option value="admin">Administrateur</option></select></label>
+          <button type="submit">Créer</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Comptes</h2>
+        <table><thead><tr><th>ID</th><th>Nom</th><th>E-mail</th><th>Rôle</th></tr></thead><tbody id="users-list"></tbody></table>
+      </div>
+    </section>
+
+    <section id="common" class="role-panel" hidden>
+      <div class="card">
+        <h2>Rendez-vous</h2>
+        <table><thead><tr><th>Date</th><th>Patient</th><th>Médecin</th><th>Motif</th></tr></thead><tbody id="appointments-list"></tbody></table>
+      </div>
+      <div class="card">
+        <h2>Dossiers médicaux</h2>
+        <table><thead><tr><th>ID</th><th>Patient</th><th>Diagnostic</th><th>Notes</th><th>Date</th></tr></thead><tbody id="records-list"></tbody></table>
+      </div>
+    </section>
+
+    <p id="message" role="status"></p>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
