@@ -1,0 +1,73 @@
+# Détection à l'exécution (cahier §4.7). Chaque règle lit les événements de sécurité structurés écrits par
+# l'API (champ `event`, voir app/meditrack/observability.py). Une alerte qui se déclenche lance le plan de
+# réponse : docs/security/06-plan-reponse-incident.md (un scénario par règle).
+#
+# Seuils volontairement bas pour le laboratoire et la démonstration. En production, ils seraient réglés sur
+# du trafic réel : un motif d'injection isolé peut être un faux positif, dix en une minute rarement.
+groups:
+  - name: meditrack-security
+    interval: 15s
+    rules:
+      # Scénario A : motifs d'injection SQL/XSS envoyés à l'API (attaque de type F1, scanner, robot).
+      - alert: MeditrackInjectionAttempt
+        expr: |
+          sum by (app) (
+            count_over_time({namespace="meditrack-app"} |= "security.injection_attempt"
+              | json | event="security.injection_attempt" [5m])
+          ) > 0
+        labels:
+          severity: high
+          category: injection
+          owasp: "A05:2025"
+        annotations:
+          summary: "Motifs d'injection envoyés à {{ $labels.app }}"
+          description: "{{ $value }} requête(s) avec motif SQL/XSS dans les 5 dernières minutes."
+          runbook: "docs/security/06-plan-reponse-incident.md, scénario A"
+
+      # Scénario B : un utilisateur demande des dossiers médicaux qui ne sont pas les siens (énumération, type F2).
+      - alert: MeditrackRecordEnumeration
+        expr: |
+          sum by (user_id) (
+            count_over_time({namespace="meditrack-app", app="api"} |= "security.access_denied"
+              | json | event="security.access_denied" [5m])
+          ) >= 5
+        labels:
+          severity: high
+          category: access-control
+          owasp: "A01:2025"
+        annotations:
+          summary: "L'utilisateur {{ $labels.user_id }} demande des dossiers médicaux d'autrui"
+          description: "{{ $value }} accès refusés pour cet utilisateur en 5 minutes."
+          runbook: "docs/security/06-plan-reponse-incident.md, scénario B"
+
+      # Scénario C : nombreux échecs de connexion sur un même compte (force brute).
+      - alert: MeditrackLoginBruteForce
+        expr: |
+          sum by (account_ref) (
+            count_over_time({namespace="meditrack-app", app="api"} |= "security.auth_failed"
+              | json | event="security.auth_failed" [5m])
+          ) >= 10
+        labels:
+          severity: medium
+          category: authentication
+          owasp: "A07:2025"
+        annotations:
+          summary: "Force brute sur le compte {{ $labels.account_ref }}"
+          description: "{{ $value }} échecs de connexion sur le même compte en 5 minutes."
+          runbook: "docs/security/06-plan-reponse-incident.md, scénario C"
+
+      # Scénario D : un compte tente d'utiliser des fonctions d'un autre rôle (élévation, type F3).
+      - alert: MeditrackRoleProbing
+        expr: |
+          sum by (user_id) (
+            count_over_time({namespace="meditrack-app", app="api"} |= "security.role_denied"
+              | json | event="security.role_denied" [5m])
+          ) >= 5
+        labels:
+          severity: medium
+          category: access-control
+          owasp: "A01:2025"
+        annotations:
+          summary: "L'utilisateur {{ $labels.user_id }} essaie des fonctions réservées à un autre rôle"
+          description: "{{ $value }} refus de rôle en 5 minutes."
+          runbook: "docs/security/06-plan-reponse-incident.md, scénario D"
