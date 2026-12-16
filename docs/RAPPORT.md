@@ -1,10 +1,9 @@
 # Rapport de sécurité : MediTrack
 
-Projet DevSecOps, ING-5-SSIR, TEK-UP, 2026/27. Équipe : *à compléter*.
+Projet DevSecOps, ING-5-SSIR, TEK-UP, 2026/27. Équipe : Abir Touaiti, Douaa Ben Mbarek.
 
-> Les cases marquées **[à compléter après exécution]** sont à remplir avec la sortie réelle des scripts sur le
-> cluster de l'équipe (minikube). Un rapport honnête ne recopie pas un résultat attendu à la place d'un
-> résultat obtenu.
+> Tous les résultats ci-dessous sont ceux réellement obtenus le 16/12/2026 : pipeline GitHub Actions (exécutions
+> n° 4 et 5, vertes) et cluster minikube de l'équipe. Les sorties brutes sont dans `docs/evidence/`.
 
 ## 1. Objet
 
@@ -59,8 +58,8 @@ un visiteur s'est inscrit administrateur ; une apostrophe a renvoyé la trace Py
 | Dépendances | Trivy fs | HIGH/CRITICAL corrigeable | python-jose (F5) | 0 (pip-audit : aucune vulnérabilité connue) |
 | Secrets | Gitleaks, tout l'historique, `--redact` | 1 secret | 2 (F4) | 0 après purge |
 | IaC | Trivy config | HIGH/CRITICAL | DS-0002 root (F6) | 0 (+ EXC-003 faux positif documenté) |
-| Image | Trivy image + non-root + lecture seule | CVE HIGH/CRITICAL corrigeable, secret, root | root (F6) | **[à compléter après exécution]** |
-| DAST | logique métier + ZAP | test en échec, alerte High | F1, F2, F3 présentes | 7/7 conformes ; ZAP **[à compléter]** |
+| Image | Trivy image + non-root + lecture seule | CVE HIGH/CRITICAL corrigeable, secret, root | root (F6) | 0 CVE HIGH/CRITICAL corrigeable, aucun secret, utilisateur 10001, démarre en lecture seule sans capacité |
+| DAST | logique métier + ZAP | test en échec, alerte High | F1, F2, F3 présentes | 7/7 conformes ; ZAP authentifié : 0 alerte High |
 
 Justification des seuils : `docs/security/03-politique-de-blocage.md`. Exceptions : registre `04`, chacune
 limitée à un chemin et datée (EXC-001 jeton d'Alloy, EXC-002 image de base par étiquette, EXC-003 faux positif).
@@ -84,7 +83,10 @@ Procédure appliquée à F4 : **révoquer d'abord** (valeurs déclarées comprom
   et le DNS. Ni l'API ni la base ne peuvent joindre Internet.
 - **Admission :** Pod Security « restricted » + Kyverno (7 règles CEL, `failurePolicy: Fail`). Vérifié hors
   cluster avec la CLI Kyverno : les 4 déploiements durcis passent, un Deployment non durci est refusé (R1).
-- **Résultat de `verify-hardening.sh` sur minikube :** **[à compléter après exécution, attendu 13/13]**.
+- **Résultat de `verify-hardening.sh` sur minikube : 13 réussis, 0 échec** (`docs/evidence/04-verify-hardening.txt`) :
+  pod root et privilégié refusé par Pod Security ; pod `:latest` sans limites refusé par Kyverno (R4) ;
+  Deployment non durci refusé (R1) ; pod durci accepté ; API → base autorisée ; API → Internet, base → API et
+  base → Internet bloqués ; application joignable (`/` 200, `/health` 200, `/api/records` sans jeton 401, `/docs` 404).
 
 ## 8. Tests dynamiques
 
@@ -102,8 +104,11 @@ de motif**, pas par sa valeur.
 
 Quatre règles Loki (injection, énumération de dossiers, force brute, essai de rôle), chacune reliée à un
 scénario du plan de réponse (`docs/security/06`). Le rejeu local a produit exactement les événements attendus
-(3 / 6 / 12 / 6) et aucune valeur sensible. Sur le cluster : **[à compléter après `replay-attacks.sh` et
-`incident-exercise.sh`]**. Le confinement est immédiat : l'API relit le compte à chaque requête, un jeton déjà
+(3 / 6 / 12 / 6) et aucune valeur sensible. Sur le cluster (`docs/evidence/05`) : 3 injections, 7 accès refusés, 12 échecs de
+connexion, 6 refus de rôle, tous journalisés avec leur correlation ID ; aucune des 6 valeurs sensibles recherchées
+dans les journaux ; **les 4 alertes passent à *firing*** à la première évaluation. L'exercice d'incident
+(`docs/evidence/06`) a classé l'attaque SEV-3 (aucun dossier lu), préservé 26 lignes de journaux avec leur
+empreinte SHA-256, puis suspendu le compte : son jeton déjà émis a été refusé (401) immédiatement. Le confinement est immédiat : l'API relit le compte à chaque requête, un jeton déjà
 émis est refusé dès la suspension.
 
 ## 10. Réflexion critique : ce que nos contrôles ne prouvent pas
