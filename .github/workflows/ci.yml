@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install (environnement virtuel : Ubuntu refuse pip hors venv, PEP 668)
+      - name: "Install (environnement virtuel, PEP 668 : Ubuntu refuse pip hors venv)"
         run: |
           python3 -m venv .venv
           .venv/bin/pip install -q -r app/requirements-dev.txt
