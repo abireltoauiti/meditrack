@@ -1,0 +1,44 @@
+rules:
+  - id: meditrack-sqlalchemy-text-fstring
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Requête SQL construite par interpolation de chaîne puis passée à text() : injection SQL (OWASP
+      A05:2025, CWE-89). Utiliser des paramètres liés : text("... LIKE :q").bindparams(q=...) ou
+      l'API d'expressions de SQLAlchemy.
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A05:2025 - Injection"
+    patterns:
+      - pattern-either:
+          - pattern: sqlalchemy.text($SQL)
+          - pattern: text($SQL)
+          - pattern: $CONN.execute($SQL, ...)
+          - pattern: $CONN.exec_driver_sql($SQL, ...)
+      - metavariable-pattern:
+          metavariable: $SQL
+          patterns:
+            - pattern-either:
+                - pattern: f"..."
+                - pattern: '"..." + $X'
+                - pattern: '"...".format(...)'
+                - pattern: '"..." % $X'
+                - pattern: |
+                    ($A + f"...")
+                - pattern: |
+                    ("..." f"...")
+  - id: meditrack-sql-built-in-variable
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Une chaîne SQL construite par interpolation est exécutée plus loin : injection SQL (CWE-89).
+    patterns:
+      - pattern-inside: |
+          $V = <... f"..." ...>
+          ...
+      - pattern-either:
+          - pattern: text($V)
+          - pattern: $CONN.execute($V, ...)
+      - metavariable-regex:
+          metavariable: $V
+          regex: (?i).*(sql|query|stmt).*
