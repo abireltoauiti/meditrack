@@ -8,6 +8,7 @@ import jwt
 from sqlalchemy import select
 
 from . import config, db
+from .observability import security_event, set_user
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -44,7 +45,8 @@ def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentification requise")
     try:
         payload = decode_token(creds.credentials)
-    except jwt.PyJWTError:
+    except jwt.PyJWTError as exc:
+        security_event("security.invalid_token", reason=type(exc).__name__)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Jeton invalide")
     with db.get_engine().connect() as conn:
         row = conn.execute(
@@ -53,12 +55,14 @@ def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -
         ).mappings().first()
     if row is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Utilisateur inconnu")
+    set_user(row["id"])
     return dict(row)
 
 
 def require_role(*roles: str):
     def checker(user: dict = Depends(current_user)) -> dict:
         if user["role"] not in roles:
+            security_event("security.role_denied", role=user["role"], required=list(roles))
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Rôle insuffisant")
         return user
 

@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import insert, select, text
 
 from . import config, db
+from .observability import logger, observability_middleware, setup_logging
 from .routes import admin, appointments, auth, patients, records
 from .security import hash_password
 
@@ -30,6 +31,9 @@ def bootstrap_admin():
                     created_at=db.now(),
                 )
             )
+
+
+setup_logging()
 
 
 @asynccontextmanager
@@ -69,8 +73,12 @@ async def security_headers(request: Request, call_next):
     return response
 
 
+app.middleware("http")(observability_middleware)
+
+
 @app.exception_handler(Exception)
 async def unhandled_error(request: Request, exc: Exception):
+    logger.error("unhandled_error", exc_info=exc, extra={"fields": {"event": "app.error"}})
     # Réponse générique : ni trace, ni requête SQL, ni type d'exception côté client.
     return JSONResponse({"detail": "Erreur interne"}, status_code=500)
 

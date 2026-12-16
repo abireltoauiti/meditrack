@@ -5,6 +5,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
 from .. import db
+from ..observability import account_ref, security_event
 from ..security import create_token, current_user, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -39,6 +40,7 @@ def register(body: RegisterIn):
         with db.get_engine().begin() as conn:
             new_id = conn.execute(insert(db.users).values(**values)).inserted_primary_key[0]
     except IntegrityError:
+        security_event("security.register_conflict", account_ref=account_ref(body.email))
         raise HTTPException(status.HTTP_409_CONFLICT, "Adresse déjà utilisée")
     return {"id": new_id, "email": values["email"], "role": values["role"]}
 
@@ -50,6 +52,8 @@ def login(body: LoginIn):
             select(db.users).where(db.users.c.email == body.email.lower())
         ).mappings().first()
     if user is None or not verify_password(body.password, user["password_hash"]):
+        security_event("security.auth_failed", account_ref=account_ref(body.email),
+                       known_account=user is not None)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Identifiants invalides")
     return {
         "access_token": create_token(user["id"], user["role"]),

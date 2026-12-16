@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import insert, select
 
 from .. import db
+from ..observability import security_event
 from ..security import current_user, require_role
 
 router = APIRouter(prefix="/api/records", tags=["records"])
@@ -49,6 +50,9 @@ def get_record(record_id: int, user: dict = Depends(current_user)):
             select(db.records).where(db.records.c.id == record_id)
         ).mappings().first()
     # Même réponse 404 que le dossier existe ou non : on ne révèle pas quels identifiants existent.
+    if record is not None and not can_read(user, record):
+        security_event("security.access_denied", resource="medical_record",
+                       resource_id=record_id, role=user["role"])
     if record is None or not can_read(user, record):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Dossier introuvable")
     return dict(record)
