@@ -29,13 +29,27 @@ def list_records(user: dict = Depends(current_user)):
         return [dict(r) for r in conn.execute(query.order_by(db.records.c.id)).mappings()]
 
 
+def can_read(user: dict, record: dict) -> bool:
+    """Règle d'accès aux données de santé, appliquée côté serveur (F2).
+
+    Patient : ses propres dossiers. Médecin : les dossiers qu'il a rédigés.
+    Administrateur : aucun, il gère les comptes, pas les soins (moindre privilège).
+    """
+    if user["role"] == "patient":
+        return record["patient_id"] == user["id"]
+    if user["role"] == "doctor":
+        return record["doctor_id"] == user["id"]
+    return False
+
+
 @router.get("/{record_id}")
 def get_record(record_id: int, user: dict = Depends(current_user)):
     with db.get_engine().connect() as conn:
         record = conn.execute(
             select(db.records).where(db.records.c.id == record_id)
         ).mappings().first()
-    if record is None:
+    # Même réponse 404 que le dossier existe ou non : on ne révèle pas quels identifiants existent.
+    if record is None or not can_read(user, record):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Dossier introuvable")
     return dict(record)
 
