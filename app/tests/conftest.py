@@ -41,6 +41,7 @@ def make_user(role, email, password=None, full_name=None):
                 password_hash=hash_password(password or PASSWORD),
                 full_name=full_name or email.split("@")[0],
                 role=role,
+                disabled=False,
                 created_at=db.now(),
             )
         ).inserted_primary_key[0]

@@ -51,10 +51,11 @@ def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -
     with db.get_engine().connect() as conn:
         row = conn.execute(
             select(db.users.c.id, db.users.c.email, db.users.c.full_name, db.users.c.role)
-            .where(db.users.c.id == int(payload["sub"]))
+            .where(db.users.c.id == int(payload["sub"]), db.users.c.disabled.is_(False))
         ).mappings().first()
+    # Le compte est relu à chaque requête : une suspension invalide immédiatement les jetons déjà émis.
     if row is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Utilisateur inconnu")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Utilisateur inconnu ou suspendu")
     set_user(row["id"])
     return dict(row)
 

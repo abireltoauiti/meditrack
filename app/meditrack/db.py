@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    Boolean,
     Column,
     DateTime,
     ForeignKey,
@@ -25,6 +26,8 @@ users = Table(
     Column("password_hash", String(100), nullable=False),
     Column("full_name", String(120), nullable=False),
     Column("role", String(20), nullable=False),  # patient | doctor | admin
+    # Confinement (plan de réponse à incident) : un compte suspendu est refusé dès la requête suivante.
+    Column("disabled", Boolean, nullable=False, default=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
 )
 

@@ -34,6 +34,7 @@ def register(body: RegisterIn):
         "password_hash": hash_password(body.password),
         "full_name": body.full_name,
         "role": "patient",  # l'inscription publique ne crée que des patients
+        "disabled": False,
         "created_at": db.now(),
     }
     try:
@@ -51,7 +52,7 @@ def login(body: LoginIn):
         user = conn.execute(
             select(db.users).where(db.users.c.email == body.email.lower())
         ).mappings().first()
-    if user is None or not verify_password(body.password, user["password_hash"]):
+    if user is None or not verify_password(body.password, user["password_hash"]) or user["disabled"]:
         security_event("security.auth_failed", account_ref=account_ref(body.email),
                        known_account=user is not None)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Identifiants invalides")

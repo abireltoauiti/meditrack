@@ -28,6 +28,7 @@ def bootstrap_admin():
                     password_hash=hash_password(config.ADMIN_PASSWORD),
                     full_name="Administrateur",
                     role="admin",
+                    disabled=False,
                     created_at=db.now(),
                 )
             )

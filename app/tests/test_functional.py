@@ -83,3 +83,14 @@ def test_admin_creates_doctor(world):
 
 def test_unauthenticated_refused(client):
     assert client.get("/api/records").status_code == 401
+
+
+def test_admin_disables_account_and_existing_token_dies(world):
+    c, h, ids = world["client"], world["h"], world["ids"]
+    assert c.get("/api/records", headers=h["bob"]).status_code == 200
+    assert c.post(f"/api/admin/users/{ids['bob']}/disable", headers=h["admin"]).status_code == 200
+    assert c.get("/api/records", headers=h["bob"]).status_code == 401          # jeton déjà émis refusé
+    res = c.post("/api/auth/login", json={"email": "bob@example.test", "password": PASSWORD})
+    assert res.status_code == 401                                              # reconnexion refusée
+    assert c.post(f"/api/admin/users/{ids['bob']}/enable", headers=h["admin"]).status_code == 200
+    assert c.post(f"/api/admin/users/{ids['bob']}/disable", headers=h["doc"]).status_code == 403
