@@ -1,0 +1,17 @@
+# Environnement DAST jetable (cluster kind dans la CI) : même base durcie, plus
+#  - la spécification OpenAPI exposée pour le scanner ;
+#  - des jetons de 2 h pour que le scan authentifié n'expire pas en cours de route.
+# Jamais déployé hors du pipeline de test.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+patches:
+  - target: { kind: ConfigMap, name: api-config }
+    patch: |-
+      - op: replace
+        path: /data/EXPOSE_OPENAPI
+        value: "true"
+      - op: replace
+        path: /data/JWT_EXPIRY_MINUTES
+        value: "120"

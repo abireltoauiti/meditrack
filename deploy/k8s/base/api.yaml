@@ -1,0 +1,104 @@
+# API MediTrack (FastAPI) : sert aussi l'interface web. Le Secret `api-secret` (URL de la base, clé JWT,
+# compte admin initial) est généré au déploiement par deploy/scripts/deploy.sh, jamais committé.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: api
+  namespace: meditrack-app
+automountServiceAccountToken: false   # l'application n'appelle jamais l'API Kubernetes
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: meditrack-app
+  labels:
+    app: api
+data:
+  JWT_EXPIRY_MINUTES: "30"
+  EXPOSE_OPENAPI: "false"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: meditrack-app
+  labels:
+    app: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      serviceAccountName: api
+      automountServiceAccountToken: false
+      dnsConfig:
+        options:
+          - { name: ndots, value: "2" }   # noms complets résolus directement (voir deploy/README.md)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: meditrack/api
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: api-config
+            - secretRef:
+                name: api-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /health, port: http }   # inclut un aller-retour vers la base
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:            # TCP seulement : une panne de la base ne doit pas redémarrer l'API
+            tcpSocket: { port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: meditrack-app
+  labels:
+    app: api
+spec:
+  type: ClusterIP
+  selector:
+    app: api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

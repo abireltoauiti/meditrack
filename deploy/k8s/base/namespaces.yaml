@@ -1,0 +1,23 @@
+# Un namespace par tier : la segmentation réseau et les droits suivent l'architecture.
+# Pod Security Admission « restricted » = première couche d'admission, intégrée à l'API server :
+# refus du root, des conteneurs privilégiés, des capacités ajoutées, des namespaces de l'hôte, de hostPath.
+# Kyverno (deploy/k8s/policies) ajoute ce que PSA ne vérifie pas.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: meditrack-app
+  labels:
+    app.kubernetes.io/part-of: meditrack
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: meditrack-db
+  labels:
+    app.kubernetes.io/part-of: meditrack
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
