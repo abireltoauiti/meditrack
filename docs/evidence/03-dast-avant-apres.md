@@ -1,7 +1,7 @@
 # Tests dynamiques avant / après correction (cahier §4.6)
 
 Exécutés le 2026-12-16 avec les scripts du dépôt (`tests/dast/seed.sh` puis `tests/dast/business-logic.sh`)
-contre l'application **en marche** (uvicorn + SQLite, poste de l'équipe), comptes et mots de passe aléatoires.
+contre l'application **en marche** (uvicorn + SQLite, environnement de développement), comptes et mots de passe aléatoires.
 Dans la CI, les mêmes scripts tournent contre le déploiement Kubernetes jetable (job « Security · DAST »),
 suivis du scan ZAP authentifié.
 

@@ -96,11 +96,13 @@ instance. Les preuves d'exploitation sont dans [`docs/evidence/01-exploitation-a
 
 ## Suivi
 
+Commits cités par leur message (la purge de F4 a réécrit les identifiants).
+
 | ID | Documentée | Exploitée | Corrigée (commit) | Test de régression | Confirmée en dynamique |
 |----|-----------|-----------|-------------------|--------------------|------------------------|
-| F1 | oui | oui | à venir | `test_f1_*` | à venir |
-| F2 | oui | oui | à venir | `test_f2_*` | à venir |
-| F3 | oui | oui | à venir | `test_f3_*` | à venir |
-| F4 | oui | oui (Gitleaks) | à venir | Gitleaks sur l'historique | — |
-| F5 | oui | oui (scanner) | à venir | Trivy fs | — |
-| F6 | oui | oui | à venir | `test_f6_*`, job Image | à venir |
+| F1 | oui | oui | `fix(security): F1 injection SQL…` | `test_f1_*`, Semgrep | oui → disparue (`docs/evidence/03`) |
+| F2 | oui | oui | `fix(security): F2 accès direct…` | `test_f2_*` | oui → disparue (`docs/evidence/03`) |
+| F3 | oui | oui | `fix(security): F3 élévation de rôle…` | `test_f3_*` | oui → disparue (`docs/evidence/03`) |
+| F4 | oui | oui (Gitleaks) | `fix(security): F4 secrets…` + purge | `test_f4_*`, Gitleaks sur l'historique | — |
+| F5 | oui | oui (scanner) | `fix(security): F5 dépendance…` | `test_f5_*`, Trivy fs | — |
+| F6 | oui | oui | `fix(security): F6 conteneur durci…` | `test_f6_*`, job Image, Trivy config | `/docs` 404, en-têtes présents |
