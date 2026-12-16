@@ -103,3 +103,31 @@ def test_f5_vulnerable_jwt_library_absent():
     assert importlib.util.find_spec("jose") is None or "python-jose" not in open(
         __import__("pathlib").Path(__file__).parents[1] / "requirements.txt"
     ).read()
+
+
+# F4 — aucun secret par défaut : sans clé JWT fournie, l'application refuse de démarrer
+def test_f4_app_refuses_to_start_without_secrets():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    env = {"PATH": "/usr/bin:/bin", "DATABASE_URL": "sqlite://"}
+    out = subprocess.run(
+        [sys.executable, "-c", "import meditrack.config"],
+        cwd=Path(__file__).parents[1], env=env, capture_output=True, text=True,
+    )
+    assert out.returncode != 0
+    assert "JWT_SECRET" in out.stderr
+
+
+def test_f4_short_jwt_secret_refused():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    env = {"PATH": "/usr/bin:/bin", "DATABASE_URL": "sqlite://", "JWT_SECRET": "trop-court"}
+    out = subprocess.run(
+        [sys.executable, "-c", "import meditrack.config"],
+        cwd=Path(__file__).parents[1], env=env, capture_output=True, text=True,
+    )
+    assert out.returncode != 0
