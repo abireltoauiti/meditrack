@@ -1,5 +1,12 @@
 # Exceptions Trivy : chacune doit être inscrite dans docs/security/04-registre-des-exceptions.md,
-# limitée à un chemin et munie d'une date d'expiration (après laquelle le build recasse).
-# Format : https://trivy.dev/latest/docs/configuration/filtering/#trivyignoreyaml
-vulnerabilities: []
-misconfigurations: []
+# limitée à un chemin et munie d'une date d'expiration (après laquelle Trivy l'ignore et le build recasse).
+# Plafonds : CRITICAL 7 jours, HIGH 30 jours. Un vrai secret n'est jamais une exception.
+misconfigurations:
+  - id: KSV-0109
+    paths:
+      - "deploy/k8s/base/postgres.yaml"
+    expired_at: 2027-01-15
+    statement: >-
+      EXC-003 faux positif. Le ConfigMap postgres-init contient `LOGIN PASSWORD :'app_pw'`, une référence
+      à une variable psql ; la valeur vient du Secret postgres-credentials à l'exécution. Limitée à ce fichier
+      pour que KSV-0109 continue de détecter un vrai secret dans tout autre ConfigMap.

@@ -173,12 +173,72 @@ jobs:
               if [ -d /app/tests ]; then echo "les tests sont dans l image"; exit 1; fi &&
               echo RUNTIME_HARDENING_OK'
 
+  # ------------------------------------------------------------------ tests dynamiques (§4.6)
+  # Déploie le build dans un cluster kind JETABLE sur le runner (mêmes manifestes durcis, overlay DAST),
+  # puis attaque l'instance vivante : tests de logique métier (F1, F2, F3) et scan ZAP authentifié.
+  # Il n'attend que les tests : tester un build vulnérable dans un environnement jetable est le but.
+  dast:
+    name: "Security · DAST (ZAP + logique métier)"
+    needs: [tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      OUT_DIR: ${{ github.workspace }}/dast-out
+      BASE_URL: http://127.0.0.1:8080
+      SECRETS_FILE: ${{ runner.temp }}/meditrack-secrets.env
+      ZAP_IMAGE: zaproxy/zap-stable:2.17.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cluster kind jetable (Kubernetes v1.37.0)
+        uses: helm/kind-action@v1.15.2
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+          cluster_name: meditrack
+      - name: Déploiement (manifestes durcis + overlay DAST, secrets neufs)
+        env:
+          CLUSTER: kind
+          PROFILE: meditrack
+          OVERLAY: dast
+        run: deploy/scripts/deploy.sh
+      - name: Exposer l'API sur le runner
+        run: |
+          kubectl -n meditrack-app port-forward svc/api 8080:8080 > "$RUNNER_TEMP/pf.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fsS "$BASE_URL/health" >/dev/null && break; sleep 1; done
+          curl -fsS -o /dev/null "$BASE_URL/health"
+      - name: Données de test (identifiants aléatoires, jetables)
+        id: seed
+        run: tests/dast/seed.sh
+      - name: Tests de logique métier (F1 injection, F2 IDOR, F3 élévation de rôle)
+        id: logic
+        run: tests/dast/business-logic.sh
+      - name: Scan ZAP authentifié de l'API (échoue sur High)
+        id: zap
+        if: always() && steps.seed.outcome == 'success'
+        run: tests/dast/zap-scan.sh
+      - name: Résumé
+        if: always()
+        run: |
+          for f in business-logic.md zap-summary.md; do
+            if [ -f "$OUT_DIR/$f" ]; then cat "$OUT_DIR/$f" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: dast-reports
+          path: |
+            dast-out/*.md
+            dast-out/*.html
+            dast-out/zap.json
+            !dast-out/seed.env
+          retention-days: 30
+
   # ------------------------------------------------------------------ gate
   # `if: always()` est indispensable : sans lui, un contrôle en échec rend ce job « skipped », et GitHub
   # compte un job ignoré comme un succès pour une vérification requise.
   security-gate:
     name: Security gate
-    needs: [tests, sast, sca, secrets, iac, image]
+    needs: [tests, sast, sca, secrets, iac, image, dast]
     if: always()
     runs-on: ubuntu-latest
     steps:
