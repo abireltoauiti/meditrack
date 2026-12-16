@@ -37,7 +37,7 @@ docker build -q -t "$IMAGE" app
 
 echo "==> Chargement des images dans $CLUSTER ($PROFILE)"
 docker image inspect postgres:16-alpine >/dev/null 2>&1 || docker pull -q postgres:16-alpine
-for img in "$IMAGE" postgres:16-alpine; do
+for img in "$IMAGE" $([ "$CLUSTER" = minikube ] && echo postgres:16-alpine); do
   if [ "$CLUSTER" = kind ]; then
     kind load docker-image "$img" --name "$PROFILE" >/dev/null
   else
