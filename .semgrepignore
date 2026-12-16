@@ -1,0 +1,7 @@
+# Semgrep analyse le code livré. Les tests (charges d'attaque volontaires, subprocess) et la documentation
+# sont exclus : ils produiraient des faux positifs sans rapport avec ce qui part en production.
+.git/
+.venv/
+app/tests/
+docs/
+tests/

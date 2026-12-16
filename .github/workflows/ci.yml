@@ -35,11 +35,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install
-        run: python3 -m pip install --user -r app/requirements-dev.txt
+      - name: Install (environnement virtuel : Ubuntu refuse pip hors venv, PEP 668)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -q -r app/requirements-dev.txt
       - name: Tests fonctionnels et tests de régression de sécurité
         working-directory: app
-        run: python3 -m pytest -q
+        run: ../.venv/bin/python -m pytest -q
 
   # ------------------------------------------------------------------ étape de sécurité (5 contrôles)
   sast:

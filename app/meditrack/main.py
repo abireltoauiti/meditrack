@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import insert, select, text
+from sqlalchemy import insert, literal, select
 
 from . import config, db
 from .observability import logger, observability_middleware, setup_logging
@@ -90,7 +90,7 @@ for module in (auth, records, appointments, patients, admin):
 @app.get("/health", include_in_schema=False)
 def health():
     with db.get_engine().connect() as conn:
-        conn.execute(text("SELECT 1"))
+        conn.execute(select(literal(1)))
     return {"status": "ok"}
 
 

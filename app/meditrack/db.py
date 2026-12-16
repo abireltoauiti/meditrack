@@ -1,4 +1,5 @@
 """Accès à la base de données (SQLAlchemy Core, sans ORM)."""
+import time
 from datetime import datetime, timezone
 
 from sqlalchemy import (
@@ -13,6 +14,7 @@ from sqlalchemy import (
     Text,
     create_engine,
 )
+from sqlalchemy.exc import OperationalError
 
 from . import config
 
@@ -70,8 +72,16 @@ def set_engine(engine):
     _engine = engine
 
 
-def init_db():
-    metadata.create_all(get_engine())
+def init_db(attempts: int = 30, delay: float = 2.0):
+    """Crée les tables. Au démarrage du cluster, PostgreSQL peut être prêt après l'API : on réessaie."""
+    for attempt in range(1, attempts + 1):
+        try:
+            metadata.create_all(get_engine())
+            return
+        except OperationalError:
+            if attempt == attempts:
+                raise
+            time.sleep(delay)
 
 
 def now():

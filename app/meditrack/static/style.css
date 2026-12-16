@@ -1,4 +1,5 @@
 :root { --ink: #1d2733; --muted: #5d6b7a; --line: #d9e0e7; --accent: #0f6e7a; --bg: #f5f7f9; }
+[hidden] { display: none !important; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
 header { background: #fff; border-bottom: 1px solid var(--line); padding: 16px 24px; display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
@@ -14,7 +15,7 @@ button { background: var(--accent); color: #fff; border: 0; border-radius: 5px; 
 #search-form { display: flex; gap: 8px; margin-bottom: 10px; }
 #search-form input { margin: 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+th, td { overflow-wrap: anywhere; text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 600; }
 #message.error { color: #a4262c; }
 #message.ok { color: var(--accent); }
