@@ -4,7 +4,7 @@ from datetime import timedelta
 import bcrypt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
+import jwt
 from sqlalchemy import select
 
 from . import config, db
@@ -30,7 +30,13 @@ def create_token(user_id: int, role: str) -> str:
 
 
 def decode_token(token: str) -> dict:
-    return jwt.decode(token, config.JWT_SECRET, algorithms=[config.JWT_ALGORITHM])
+    # Liste blanche d'un seul algorithme (pas de « none », pas de confusion HS/RS) et champs exigés.
+    return jwt.decode(
+        token,
+        config.JWT_SECRET,
+        algorithms=[config.JWT_ALGORITHM],
+        options={"require": ["exp", "sub"]},
+    )
 
 
 def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
@@ -38,7 +44,7 @@ def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentification requise")
     try:
         payload = decode_token(creds.credentials)
-    except JWTError:
+    except jwt.PyJWTError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Jeton invalide")
     with db.get_engine().connect() as conn:
         row = conn.execute(

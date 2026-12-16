@@ -82,3 +82,24 @@ def test_f6_security_headers(client):
     assert res.headers.get("x-content-type-options") == "nosniff"
     assert "default-src 'self'" in res.headers.get("content-security-policy", "")
     assert res.headers.get("x-frame-options") == "DENY"
+
+
+# F5 — bibliothèque JWT : seul HS256 est accepté, un jeton « alg: none » est refusé
+def test_f5_unsigned_token_refused(world):
+    import base64
+    import json
+
+    def b64(d):
+        return base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()
+
+    forged = b64({"alg": "none", "typ": "JWT"}) + "." + b64({"sub": str(world["ids"]["admin"]), "exp": 4102444800}) + "."
+    res = world["client"].get("/api/auth/me", headers={"Authorization": "Bearer " + forged})
+    assert res.status_code == 401
+
+
+def test_f5_vulnerable_jwt_library_absent():
+    import importlib.util
+
+    assert importlib.util.find_spec("jose") is None or "python-jose" not in open(
+        __import__("pathlib").Path(__file__).parents[1] / "requirements.txt"
+    ).read()
