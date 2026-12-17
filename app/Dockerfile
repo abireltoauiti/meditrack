@@ -25,6 +25,6 @@ ENV PATH="/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 # Les fichiers appartiennent à root et ne sont que lisibles par « app » : le code n'est pas modifiable.
-USER root
+USER 10001:10001
 EXPOSE 8080
 CMD ["uvicorn", "meditrack.main:app", "--host", "0.0.0.0", "--port", "8080", "--no-server-header", "--no-access-log"]
